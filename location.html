@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>定位中...</title>
+    <style>
+        body {
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background: #f5f5f5;
+        }
+        .container {
+            text-align: center;
+            padding: 20px;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+        .status {
+            font-size: 16px;
+            color: #333;
+            margin-top: 12px;
+        }
+        .error {
+            color: #f44336;
+        }
+    </style>
+    <!-- 引入微信 JS-SDK（小游戏环境必需） -->
+    <script src="https://res.wx.qq.com/open/js/jweixin-1.6.0.js"></script>
+</head>
+<body>
+    <div class="container">
+        <div class="status" id="statusMsg">正在获取您的位置...</div>
+    </div>
+    <script>
+        var statusDiv = document.getElementById('statusMsg');
+
+        function showMessage(msg, isError) {
+            statusDiv.innerText = msg;
+            if (isError) statusDiv.classList.add('error');
+        }
+
+        // 检测定位 API
+        if (!navigator.geolocation) {
+            showMessage('当前浏览器不支持地理定位', true);
+            // 2秒后自动关闭页面，触发消息发送
+            setTimeout(function() {
+                wx.miniProgram.postMessage({ data: { error: '浏览器不支持定位' } });
+                wx.miniProgram.navigateBack();
+            }, 1500);
+        } else {
+            // 启动高精度定位
+            navigator.geolocation.getCurrentPosition(
+                function(position) {
+                    var lat = position.coords.latitude;
+                    var lng = position.coords.longitude;
+                    var accuracy = position.coords.accuracy;
+                    showMessage('定位成功，正在返回游戏...');
+                    // 发送坐标给 Unity
+                    wx.miniProgram.postMessage({
+                        data: {
+                            latitude: lat,
+                            longitude: lng,
+                            accuracy: accuracy
+                        }
+                    });
+                    // 关键：立即关闭 web-view，触发消息传递
+                    wx.miniProgram.navigateBack();
+                },
+                function(error) {
+                    var errMsg = '';
+                    switch(error.code) {
+                        case error.PERMISSION_DENIED: errMsg = '用户拒绝了定位权限'; break;
+                        case error.POSITION_UNAVAILABLE: errMsg = '位置信息不可用'; break;
+                        case error.TIMEOUT: errMsg = '定位超时'; break;
+                        default: errMsg = '未知错误';
+                    }
+                    showMessage('定位失败：' + errMsg, true);
+                    wx.miniProgram.postMessage({ data: { error: errMsg } });
+                    wx.miniProgram.navigateBack();
+                },
+                { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+            );
+        }
+    </script>
+</body>
+</html>
